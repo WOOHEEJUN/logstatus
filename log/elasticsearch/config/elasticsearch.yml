@@ -1,0 +1,55 @@
+# Elasticsearch 기본 설정
+
+# 클러스터 설정
+cluster.name: "log-analysis-cluster"
+node.name: "elasticsearch-node-1"
+
+# 네트워크 설정
+network.host: 0.0.0.0
+http.port: 9200
+transport.port: 9300
+
+# 디스커버리 설정 (단일 노드)
+discovery.type: single-node
+
+# 경로 설정
+path.data: /usr/share/elasticsearch/data
+path.logs: /usr/share/elasticsearch/logs
+
+# 메모리 설정
+bootstrap.memory_lock: true
+
+# 보안 설정 (개발 환경용 - 프로덕션에서는 활성화 필요)
+xpack.security.enabled: false
+xpack.security.http.ssl.enabled: false
+xpack.security.transport.ssl.enabled: false
+
+# 라이선스 설정
+xpack.license.self_generated.type: basic
+
+# 모니터링 설정
+xpack.monitoring.collection.enabled: true
+
+# 인덱스 설정
+action.auto_create_index: true
+action.destructive_requires_name: true
+
+# 샤드 할당 설정
+cluster.routing.allocation.disk.threshold_enabled: true
+cluster.routing.allocation.disk.watermark.low: 85%
+cluster.routing.allocation.disk.watermark.high: 90%
+cluster.routing.allocation.disk.watermark.flood_stage: 95%
+
+# 로그 레벨
+logger.level: INFO
+
+# HTTP 압축
+http.compression: true
+
+# CORS 설정 (개발 환경용)
+http.cors.enabled: true
+http.cors.allow-origin: "*"
+
+# 인덱스 생명주기 관리
+indices.lifecycle.poll_interval: 10m
+

@@ -1,0 +1,66 @@
+# Kibana 기본 설정
+
+# 서버 설정
+server.name: "kibana"
+server.host: "0.0.0.0"
+server.port: 5601
+
+# Elasticsearch 연결
+elasticsearch.hosts: ["http://elasticsearch:9200"]
+elasticsearch.requestTimeout: 90000
+elasticsearch.pingTimeout: 3000
+
+# 모니터링 설정
+monitoring.enabled: true
+monitoring.ui.enabled: true
+monitoring.kibana.collection.enabled: false
+
+# 로그 설정
+logging.appenders.default:
+  type: console
+  layout:
+    type: json
+
+logging.root.level: info
+
+# 국제화 설정 (한국어)
+i18n.locale: "ko-KR"
+
+# 보안 설정 (개발 환경용 - 프로덕션에서는 활성화 필요)
+xpack.security.enabled: false
+xpack.security.encryptionKey: "something_at_least_32_characters_long_for_encryption_key_here"
+
+# Reporting 설정
+xpack.reporting.enabled: true
+xpack.reporting.encryptionKey: "something_at_least_32_characters_long"
+
+# 대시보드 설정
+xpack.dashboard.mode: true
+
+# 텔레메트리 비활성화
+telemetry.enabled: false
+telemetry.optIn: false
+
+# 저장된 객체 암호화 키
+xpack.encryptedSavedObjects.encryptionKey: "something_at_least_32_characters_long_saved_objects"
+
+# 자동 저장 설정
+data.autocomplete.valueSuggestions.timeout: 2000
+data.autocomplete.valueSuggestions.terminateAfter: 100000
+
+# 최대 페이로드 크기
+server.maxPayloadBytes: 10485760
+
+# CORS 설정 (개발 환경용)
+server.cors.enabled: true
+server.cors.origin: ["*"]
+
+# 압축 설정
+server.compression.enabled: true
+
+# 캐시 설정
+elasticsearch.shardTimeout: 30000
+
+# UI 설정
+status.allowAnonymous: false
+

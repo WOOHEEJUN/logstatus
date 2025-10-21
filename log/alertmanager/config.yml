@@ -1,0 +1,247 @@
+# AlertManager 설정
+
+# 전역 설정
+global:
+  resolve_timeout: 5m
+  # Slack 기본 설정
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+  
+  # SMTP 설정 (Email 알림용)
+  smtp_smarthost: '${SMTP_HOST}:${SMTP_PORT}'
+  smtp_from: '${ALERT_EMAIL_FROM}'
+  smtp_auth_username: '${SMTP_USER}'
+  smtp_auth_password: '${SMTP_PASSWORD}'
+  smtp_require_tls: true
+
+# 알림 템플릿
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# 라우팅 설정
+route:
+  # 기본 수신자
+  receiver: 'default'
+  
+  # 그룹핑 설정
+  group_by: ['alertname', 'cluster', 'service', 'severity']
+  group_wait: 10s          # 첫 알림 전 대기 시간
+  group_interval: 5m       # 그룹에 새 알림 추가 간격
+  repeat_interval: 4h      # 동일 알림 재전송 간격
+  
+  # 하위 라우트 (심각도별, 컴포넌트별 라우팅)
+  routes:
+    # Critical 알림 - Slack + Email
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      continue: true
+      group_wait: 5s
+      group_interval: 2m
+      repeat_interval: 1h
+    
+    # Warning 알림 - Slack만
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+      group_wait: 30s
+      group_interval: 10m
+      repeat_interval: 12h
+    
+    # Elasticsearch 알림
+    - match:
+        component: elasticsearch
+      receiver: 'elasticsearch-alerts'
+      continue: true
+    
+    # Logstash 알림
+    - match:
+        component: logstash
+      receiver: 'logstash-alerts'
+      continue: true
+    
+    # 시스템 리소스 알림
+    - match:
+        component: system
+      receiver: 'system-alerts'
+      group_interval: 15m
+      repeat_interval: 6h
+    
+    # 보안 관련 알림
+    - match:
+        component: security
+      receiver: 'security-alerts'
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 30m
+
+# 알림 억제 규칙 (중복 알림 방지)
+inhibit_rules:
+  # ElasticsearchClusterRed가 발생하면 Yellow 알림 억제
+  - source_match:
+      severity: critical
+      alertname: ElasticsearchClusterRed
+    target_match:
+      severity: warning
+      alertname: ElasticsearchClusterYellow
+    equal: ['cluster', 'instance']
+  
+  # 컨테이너가 다운되면 해당 컨테이너의 다른 알림 억제
+  - source_match:
+      alertname: ContainerDown
+    target_match_re:
+      alertname: '.*'
+    equal: ['container', 'instance']
+  
+  # Critical 알림이 있으면 동일 서비스의 Warning 억제
+  - source_match:
+      severity: critical
+    target_match:
+      severity: warning
+    equal: ['service', 'component']
+
+# 수신자 설정
+receivers:
+  # 기본 수신자
+  - name: 'default'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '⚠️ 알림: {{ .GroupLabels.alertname }}'
+        text: |
+          *알림 내용:* {{ range .Alerts }}
+          • {{ .Annotations.summary }}
+          • {{ .Annotations.description }}
+          • 발생 시간: {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+          {{ end }}
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+  
+  # Critical 알림 수신자
+  - name: 'critical-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '🚨 긴급 알림: {{ .GroupLabels.alertname }}'
+        text: |
+          *심각도:* CRITICAL
+          *컴포넌트:* {{ .GroupLabels.component }}
+          
+          {{ range .Alerts }}
+          *{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          
+          *라벨:*
+          {{ range .Labels.SortedPairs }}  • {{ .Name }}: {{ .Value }}
+          {{ end }}
+          
+          *발생 시간:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+          {{ end }}
+        send_resolved: true
+        color: 'danger'
+    
+    email_configs:
+      - to: '${ALERT_EMAIL_TO}'
+        subject: '[CRITICAL] {{ .GroupLabels.alertname }} - 로그 분석 시스템'
+        html: |
+          <html>
+          <body>
+            <h2 style="color: red;">긴급 알림</h2>
+            <p><strong>알림:</strong> {{ .GroupLabels.alertname }}</p>
+            <p><strong>컴포넌트:</strong> {{ .GroupLabels.component }}</p>
+            <hr>
+            {{ range .Alerts }}
+            <h3>{{ .Annotations.summary }}</h3>
+            <p>{{ .Annotations.description }}</p>
+            <p><strong>발생 시간:</strong> {{ .StartsAt.Format "2006-01-02 15:04:05" }}</p>
+            <hr>
+            {{ end }}
+          </body>
+          </html>
+        send_resolved: true
+  
+  # Warning 알림 수신자
+  - name: 'warning-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '⚠️ 경고 알림: {{ .GroupLabels.alertname }}'
+        text: |
+          *심각도:* WARNING
+          
+          {{ range .Alerts }}
+          • {{ .Annotations.summary }}
+          • {{ .Annotations.description }}
+          {{ end }}
+        send_resolved: true
+        color: 'warning'
+  
+  # Elasticsearch 알림 수신자
+  - name: 'elasticsearch-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '🔍 Elasticsearch 알림'
+        text: |
+          {{ range .Alerts }}
+          *{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          {{ end }}
+        send_resolved: true
+  
+  # Logstash 알림 수신자
+  - name: 'logstash-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '📊 Logstash 알림'
+        text: |
+          {{ range .Alerts }}
+          *{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          {{ end }}
+        send_resolved: true
+  
+  # 시스템 리소스 알림 수신자
+  - name: 'system-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '💻 시스템 리소스 알림'
+        text: |
+          {{ range .Alerts }}
+          • {{ .Annotations.summary }}: {{ .Annotations.description }}
+          {{ end }}
+        send_resolved: true
+  
+  # 보안 알림 수신자
+  - name: 'security-alerts'
+    slack_configs:
+      - channel: '${SLACK_CHANNEL}'
+        title: '🔒 보안 알림: {{ .GroupLabels.alertname }}'
+        text: |
+          *⚠️ 보안 이슈 감지*
+          
+          {{ range .Alerts }}
+          *{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          
+          *즉시 확인이 필요합니다!*
+          {{ end }}
+        send_resolved: true
+        color: 'danger'
+    
+    email_configs:
+      - to: '${ALERT_EMAIL_TO}'
+        subject: '[SECURITY] {{ .GroupLabels.alertname }} - 보안 알림'
+        html: |
+          <html>
+          <body style="font-family: Arial, sans-serif;">
+            <h2 style="color: red;">보안 알림</h2>
+            {{ range .Alerts }}
+            <h3>{{ .Annotations.summary }}</h3>
+            <p>{{ .Annotations.description }}</p>
+            <p><strong>발생 시간:</strong> {{ .StartsAt.Format "2006-01-02 15:04:05" }}</p>
+            {{ end }}
+            <p style="color: red; font-weight: bold;">즉시 확인 및 조치가 필요합니다.</p>
+          </body>
+          </html>
+        send_resolved: true
+
+# 알림 큐 설정
+time_intervals: []
+mute_time_intervals: []
+

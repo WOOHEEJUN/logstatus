@@ -1,0 +1,111 @@
+{
+  "index_patterns": ["logs-*"],
+  "version": 1,
+  "priority": 100,
+  "template": {
+    "settings": {
+      "number_of_shards": 3,
+      "number_of_replicas": 1,
+      "refresh_interval": "5s",
+      "codec": "best_compression",
+      "index": {
+        "max_result_window": 10000,
+        "lifecycle": {
+          "name": "logs_policy",
+          "rollover_alias": "logs"
+        }
+      }
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": {
+          "type": "date",
+          "format": "strict_date_optional_time||epoch_millis"
+        },
+        "timestamp": {
+          "type": "date",
+          "format": "strict_date_optional_time||epoch_millis"
+        },
+        "level": {
+          "type": "keyword",
+          "ignore_above": 256
+        },
+        "log_message": {
+          "type": "text",
+          "fields": {
+            "keyword": {
+              "type": "keyword",
+              "ignore_above": 512
+            }
+          },
+          "analyzer": "standard"
+        },
+        "service": {
+          "type": "keyword",
+          "ignore_above": 256
+        },
+        "host": {
+          "type": "keyword",
+          "ignore_above": 256
+        },
+        "severity": {
+          "type": "keyword"
+        },
+        "environment": {
+          "type": "keyword"
+        },
+        "pipeline": {
+          "type": "keyword"
+        },
+        "tags": {
+          "type": "keyword"
+        },
+        "path": {
+          "type": "keyword"
+        },
+        "clientip": {
+          "type": "ip"
+        },
+        "geoip": {
+          "properties": {
+            "location": {
+              "type": "geo_point"
+            },
+            "city_name": {
+              "type": "keyword"
+            },
+            "country_name": {
+              "type": "keyword"
+            }
+          }
+        },
+        "response_time": {
+          "type": "float"
+        },
+        "status_code": {
+          "type": "integer"
+        },
+        "user_agent": {
+          "type": "text",
+          "fields": {
+            "keyword": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        },
+        "request_method": {
+          "type": "keyword"
+        },
+        "request_path": {
+          "type": "keyword",
+          "ignore_above": 512
+        }
+      }
+    },
+    "aliases": {
+      "logs": {}
+    }
+  }
+}
+

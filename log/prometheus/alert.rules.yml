@@ -1,0 +1,179 @@
+# 추가 알림 규칙
+
+groups:
+  # 애플리케이션 성능 알림
+  - name: application_performance
+    interval: 30s
+    rules:
+      # 평균 응답 시간 증가
+      - alert: HighAverageResponseTime
+        expr: avg(response_time_seconds) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "평균 응답 시간 증가"
+          description: "평균 응답 시간이 2초를 초과했습니다. 현재: {{ $value | printf \"%.2f\" }}s"
+
+      # 5xx 에러율 높음
+      - alert: High5xxErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m])) 
+            / 
+            sum(rate(http_requests_total[5m]))
+          ) > 0.05
+        for: 3m
+        labels:
+          severity: critical
+          component: application
+        annotations:
+          summary: "높은 5xx 에러율"
+          description: "5xx 에러율이 5%를 초과했습니다. 현재: {{ $value | humanizePercentage }}"
+
+      # 요청 처리량 급감
+      - alert: RequestRateDrop
+        expr: |
+          (
+            rate(http_requests_total[5m]) 
+            / 
+            rate(http_requests_total[5m] offset 1h)
+          ) < 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "요청 처리량 급감"
+          description: "요청 처리량이 이전 시간 대비 50% 이하로 감소했습니다."
+
+  # 데이터 품질 알림
+  - name: data_quality
+    interval: 1m
+    rules:
+      # 로그 수집 중단
+      - alert: NoLogsReceived
+        expr: rate(logstash_events_in[5m]) == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: logstash
+        annotations:
+          summary: "로그 수집 중단"
+          description: "최근 5분간 수집된 로그가 없습니다. 로그 생성기 또는 수집 파이프라인을 확인하세요."
+
+      # Grok 파싱 실패율 높음
+      - alert: HighGrokParseFailureRate
+        expr: |
+          (
+            sum(rate(logstash_filters_grok_failures_total[5m])) 
+            / 
+            sum(rate(logstash_filters_grok_matches_total[5m]))
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          component: logstash
+        annotations:
+          summary: "높은 Grok 파싱 실패율"
+          description: "Grok 파싱 실패율이 20%를 초과했습니다. 로그 포맷을 확인하세요."
+
+      # 중복 로그 감지
+      - alert: DuplicateLogsDetected
+        expr: |
+          (
+            count(count by (log_message, service) (logs)) 
+            / 
+            count(logs)
+          ) < 0.8
+        for: 10m
+        labels:
+          severity: info
+          component: logs
+        annotations:
+          summary: "중복 로그 감지"
+          description: "동일한 로그 메시지가 반복적으로 수집되고 있습니다."
+
+  # 비즈니스 메트릭 알림
+  - name: business_metrics
+    interval: 1m
+    rules:
+      # 특정 에러 패턴 감지
+      - alert: CriticalErrorPattern
+        expr: increase(logs{level="ERROR", log_message=~".*OutOfMemoryError.*"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: application
+        annotations:
+          summary: "치명적 에러 패턴 감지: OutOfMemoryError"
+          description: "OutOfMemoryError가 감지되었습니다. 서비스: {{ $labels.service }}"
+
+      # 데이터베이스 연결 실패
+      - alert: DatabaseConnectionFailure
+        expr: increase(logs{level="ERROR", log_message=~".*database.*connection.*"}[5m]) > 5
+        for: 2m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "데이터베이스 연결 실패 다발"
+          description: "최근 5분간 {{ $value }}건의 데이터베이스 연결 실패가 발생했습니다."
+
+      # 인증 실패 급증
+      - alert: AuthenticationFailureSpike
+        expr: increase(logs{level="WARN", log_message=~".*authentication failed.*"}[5m]) > 20
+        for: 3m
+        labels:
+          severity: warning
+          component: security
+        annotations:
+          summary: "인증 실패 급증"
+          description: "최근 5분간 {{ $value }}건의 인증 실패가 발생했습니다. 보안 이슈를 확인하세요."
+
+  # 용량 계획 알림
+  - name: capacity_planning
+    interval: 5m
+    rules:
+      # 인덱스 크기 증가 추세
+      - alert: ElasticsearchIndexGrowthHigh
+        expr: |
+          (
+            elasticsearch_indices_store_size_bytes 
+            - 
+            elasticsearch_indices_store_size_bytes offset 1d
+          ) / 1024 / 1024 / 1024 > 50
+        for: 1h
+        labels:
+          severity: info
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch 인덱스 빠른 증가"
+          description: "지난 24시간 동안 인덱스 크기가 50GB 이상 증가했습니다. 용량 계획을 검토하세요."
+
+      # Kafka 토픽 크기 증가
+      - alert: KafkaTopicSizeIncreasing
+        expr: kafka_log_size_bytes > 10737418240  # 10GB
+        for: 1h
+        labels:
+          severity: info
+          component: kafka
+        annotations:
+          summary: "Kafka 토픽 크기 증가"
+          description: "토픽 {{ $labels.topic }}의 크기가 10GB를 초과했습니다. 보관 정책을 검토하세요."
+
+      # 로그 생성량 급증
+      - alert: LogVolumeSpike
+        expr: |
+          rate(logstash_events_in[5m]) 
+          / 
+          rate(logstash_events_in[5m] offset 1h) > 2
+        for: 10m
+        labels:
+          severity: warning
+          component: logs
+        annotations:
+          summary: "로그 생성량 급증"
+          description: "로그 생성량이 평소 대비 2배 이상 증가했습니다. 현재: {{ $value | printf \"%.2f\" }}x"
+

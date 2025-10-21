@@ -1,0 +1,101 @@
+# 로그 수집 및 분석 시스템 .gitignore
+
+# 환경 변수
+.env
+
+# 로그 파일
+logs/
+*.log
+
+# Docker 볼륨 데이터
+elasticsearch-data/
+logstash-data/
+kibana-data/
+kafka-data/
+zookeeper-data/
+prometheus-data/
+grafana-data/
+alertmanager-data/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# 임시 파일
+*.tmp
+*.bak
+*.backup
+temp/
+tmp/
+
+# Elasticsearch
+elasticsearch/data/
+elasticsearch/logs/
+
+# Logstash
+logstash/data/
+logstash/logs/
+
+# Kibana
+kibana/data/
+kibana/logs/
+
+# Prometheus
+prometheus/data/
+
+# Grafana
+grafana/data/
+grafana/logs/
+
+# AlertManager
+alertmanager/data/
+
+# Backup files
+backups/
+*.zip
+*.tar.gz
+*.sql
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Certificates
+*.pem
+*.key
+*.crt
+*.cert
+

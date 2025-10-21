@@ -1,0 +1,3 @@
+{"attributes":{"fieldAttrs":"{}","fields":"[]","runtimeFieldMap":"{}","timeFieldName":"@timestamp","title":"logs-*","typeMeta":"{}"},"id":"logs-*","migrationVersion":{"index-pattern":"7.11.0"},"references":[],"type":"index-pattern","version":"WzEsMV0="}
+{"excludedObjects":[],"excludedObjectsCount":0,"exportedCount":1,"missingRefCount":0,"missingReferences":[]}
+

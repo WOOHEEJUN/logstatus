@@ -1,0 +1,217 @@
+# Prometheus 알림 규칙
+
+groups:
+  # 로그 시스템 알림
+  - name: log_system_alerts
+    interval: 30s
+    rules:
+      # 높은 에러율 감지
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(logstash_events{level="ERROR"}[5m])) by (service) 
+            / 
+            sum(rate(logstash_events[5m])) by (service)
+          ) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+          component: logs
+        annotations:
+          summary: "높은 에러 발생률 감지: {{ $labels.service }}"
+          description: "서비스 {{ $labels.service }}에서 에러율이 10%를 초과했습니다. 현재: {{ $value | humanizePercentage }}"
+
+      # 로그 처리 지연
+      - alert: LogProcessingDelay
+        expr: logstash_events_duration_in_millis > 5000
+        for: 3m
+        labels:
+          severity: warning
+          component: logstash
+        annotations:
+          summary: "로그 처리 지연 발생"
+          description: "Logstash 이벤트 처리 시간이 5초를 초과했습니다. 현재: {{ $value }}ms"
+
+      # Logstash 파이프라인 실패
+      - alert: LogstashPipelineFailure
+        expr: increase(logstash_pipeline_failures_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: critical
+          component: logstash
+        annotations:
+          summary: "Logstash 파이프라인 실패 다발"
+          description: "최근 5분간 {{ $value }}개의 파이프라인 실패가 발생했습니다."
+
+  # Elasticsearch 알림
+  - name: elasticsearch_alerts
+    interval: 30s
+    rules:
+      # 클러스터 상태 RED
+      - alert: ElasticsearchClusterRed
+        expr: elasticsearch_cluster_health_status{color="red"} == 1
+        for: 1m
+        labels:
+          severity: critical
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch 클러스터 상태 RED"
+          description: "Elasticsearch 클러스터가 RED 상태입니다. 즉시 확인이 필요합니다."
+
+      # 클러스터 상태 YELLOW
+      - alert: ElasticsearchClusterYellow
+        expr: elasticsearch_cluster_health_status{color="yellow"} == 1
+        for: 5m
+        labels:
+          severity: warning
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch 클러스터 상태 YELLOW"
+          description: "Elasticsearch 클러스터가 YELLOW 상태입니다. 레플리카 샤드 문제가 있을 수 있습니다."
+
+      # JVM 힙 메모리 높음
+      - alert: ElasticsearchHighJvmMemory
+        expr: elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"} > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch JVM 힙 메모리 사용률 높음"
+          description: "Elasticsearch JVM 힙 메모리 사용률이 90%를 초과했습니다. 현재: {{ $value | humanizePercentage }}"
+
+      # 인덱싱 속도 저하
+      - alert: ElasticsearchLowIndexingRate
+        expr: rate(elasticsearch_indices_indexing_index_total[5m]) < 100
+        for: 10m
+        labels:
+          severity: warning
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch 인덱싱 속도 저하"
+          description: "인덱싱 속도가 100/s 미만입니다. 현재: {{ $value | printf \"%.2f\" }}/s"
+
+      # 디스크 공간 부족
+      - alert: ElasticsearchDiskSpaceLow
+        expr: |
+          (
+            elasticsearch_filesystem_data_available_bytes 
+            / 
+            elasticsearch_filesystem_data_size_bytes
+          ) < 0.15
+        for: 5m
+        labels:
+          severity: critical
+          component: elasticsearch
+        annotations:
+          summary: "Elasticsearch 디스크 공간 부족"
+          description: "사용 가능한 디스크 공간이 15% 미만입니다. 현재: {{ $value | humanizePercentage }}"
+
+  # Kafka 알림
+  - name: kafka_alerts
+    interval: 30s
+    rules:
+      # Kafka 브로커 다운
+      - alert: KafkaBrokerDown
+        expr: up{job="kafka"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: kafka
+        annotations:
+          summary: "Kafka 브로커 다운"
+          description: "Kafka 브로커 {{ $labels.instance }}가 다운되었습니다."
+
+      # 컨슈머 랙 증가
+      - alert: KafkaConsumerLag
+        expr: kafka_consumer_lag > 1000
+        for: 5m
+        labels:
+          severity: warning
+          component: kafka
+        annotations:
+          summary: "Kafka 컨슈머 랙 증가"
+          description: "컨슈머 그룹 {{ $labels.consumer_group }}의 랙이 1000을 초과했습니다. 현재: {{ $value }}"
+
+  # 시스템 리소스 알림
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # CPU 사용률 높음
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "높은 CPU 사용률: {{ $labels.instance }}"
+          description: "CPU 사용률이 90%를 초과했습니다. 현재: {{ $value | printf \"%.2f\" }}%"
+
+      # 메모리 사용률 높음
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes
+          ) / node_memory_MemTotal_bytes > 0.90
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "높은 메모리 사용률: {{ $labels.instance }}"
+          description: "메모리 사용률이 90%를 초과했습니다. 현재: {{ $value | humanizePercentage }}"
+
+      # 디스크 사용률 높음
+      - alert: HighDiskUsage
+        expr: |
+          (
+            node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|vfat"} 
+            - 
+            node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|vfat"}
+          ) / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|vfat"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "높은 디스크 사용률: {{ $labels.instance }}"
+          description: "디스크 사용률이 85%를 초과했습니다. 경로: {{ $labels.mountpoint }}, 현재: {{ $value | humanizePercentage }}"
+
+      # 디스크 I/O 대기 시간 높음
+      - alert: HighDiskIOWait
+        expr: rate(node_disk_io_time_seconds_total[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "높은 디스크 I/O 대기 시간"
+          description: "디스크 I/O 대기 시간이 높습니다. 장치: {{ $labels.device }}"
+
+  # 컨테이너 알림
+  - name: container_alerts
+    interval: 30s
+    rules:
+      # 컨테이너 다운
+      - alert: ContainerDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: docker
+        annotations:
+          summary: "컨테이너 다운: {{ $labels.job }}"
+          description: "{{ $labels.job }} 컨테이너가 다운되었습니다."
+
+      # 컨테이너 재시작 빈도 높음
+      - alert: ContainerHighRestartRate
+        expr: rate(container_restart_count[15m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          component: docker
+        annotations:
+          summary: "컨테이너 재시작 빈도 높음"
+          description: "컨테이너 {{ $labels.name }}의 재시작 빈도가 높습니다."
+

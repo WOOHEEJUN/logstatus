@@ -1,0 +1,30 @@
+# Logstash 기본 설정
+
+# HTTP API 포트
+http.host: "0.0.0.0"
+http.port: 9600
+
+# 파이프라인 설정
+pipeline.workers: 4
+pipeline.batch.size: 125
+pipeline.batch.delay: 50
+
+# 모니터링 활성화
+monitoring.enabled: true
+monitoring.elasticsearch.hosts: ["http://elasticsearch:9200"]
+
+# 로그 레벨
+log.level: info
+log.format: json
+
+# Dead Letter Queue 설정
+dead_letter_queue.enable: true
+dead_letter_queue.max_bytes: 1gb
+
+# 설정 리로드 자동 감지
+config.reload.automatic: true
+config.reload.interval: 3s
+
+# X-Pack 설정
+xpack.monitoring.enabled: false
+
